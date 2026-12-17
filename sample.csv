@@ -1,0 +1,4 @@
+id,title,description,price,link,image_link,availability
+P1,Steel Bottle,1 litre bottle,299 INR,https://example.com/p1,https://example.com/p1.jpg,in stock
+P2,Office Chair,,2499 INR,https://example.com/p2,https://example.com/p2.jpg,in stock
+P2,LED Bulb,9 watt bulb,0 INR,http://example.com/p3,https://example.com/p3.jpg,in stock
