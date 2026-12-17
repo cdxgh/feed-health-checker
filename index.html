@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product Feed Health Checker</title>
+<style>
+body{font-family:"Trebuchet MS",sans-serif;max-width:760px;margin:auto;padding:24px 16px;color:#14232b;background:#f5f9fa}
+h1{margin-bottom:4px;color:#0b4f5c}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:20px 0}
+button{background:#0b4f5c;color:#fff;border:0;border-radius:4px;padding:9px 14px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+table{width:100%;border-collapse:collapse;background:#fff}
+td,th{border-bottom:1px solid #cddde1;padding:8px;text-align:left;overflow-wrap:anywhere}
+#score{font-size:1.3rem;font-weight:bold}
+</style>
+</head>
+<body>
+<h1>Product Feed Health Checker</h1>
+<p>Upload a product feed CSV to find errors before they reach your catalog ads. Your file stays in your browser.</p>
+<div class="bar">
+  <input type="file" id="file" accept=".csv" aria-label="Choose a CSV file">
+  <button id="demo">Try sample data</button>
+  <button id="save" disabled>Download error report</button>
+</div>
+<p id="score" aria-live="polite"></p>
+<table id="out"></table>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script>
+const NEED = ['id','title','description','price','link','image_link','availability'];
+const SAMPLE = `id,title,description,price,link,image_link,availability
+P1,Steel Bottle,1 litre bottle,299 INR,https://example.com/p1,https://example.com/p1.jpg,in stock
+P2,Office Chair,,2499 INR,https://example.com/p2,https://example.com/p2.jpg,in stock
+P2,LED Bulb,9 watt bulb,0 INR,http://example.com/p3,https://example.com/p3.jpg,in stock`;
+
+function findIssues(rows) {
+  const seen = new Set(), issues = [], bad = new Set();
+  rows.forEach((p, i) => {
+    const v = f => (p[f] || '').trim();
+    const add = m => { issues.push([i + 2, v('id'), m]); bad.add(i); };
+    NEED.forEach(f => { if (!v(f)) add('Missing ' + f); });
+    if (v('id') && seen.has(v('id'))) add('Duplicate id');
+    seen.add(v('id'));
+    if (v('title').length > 150) add('Title over 150 characters');
+    if (v('price') && !(parseFloat(v('price').replace(/,/g, '')) > 0)) add('Invalid price');
+    ['link','image_link'].forEach(f => { if (v(f) && !v(f).startsWith('https://')) add(f + ' is not https'); });
+  });
+  return { issues, badCount: bad.size };
+}
+
+const $ = id => document.getElementById(id);
+let report = [];
+function row(cells, tag) {
+  const tr = document.createElement('tr');
+  cells.forEach(c => { const el = document.createElement(tag); el.textContent = c; tr.appendChild(el); });
+  $('out').appendChild(tr);
+}
+function check(input) {
+  Papa.parse(input, { header: true, skipEmptyLines: true, complete: r => {
+    const { issues, badCount } = findIssues(r.data);
+    report = issues;
+    const rate = r.data.length ? (badCount / r.data.length * 100).toFixed(2) : '0';
+    $('score').textContent = r.data.length
+      ? `${r.data.length} products checked, ${badCount} with errors (${rate}%)`
+      : 'No products found. Check that the file has a header row and data.';
+    $('out').textContent = '';
+    if (issues.length) { row(['CSV row','Product id','Issue'], 'th'); issues.forEach(x => row(x, 'td')); }
+    $('save').disabled = !issues.length;
+  }});
+}
+$('file').onchange = e => { if (e.target.files[0]) check(e.target.files[0]); };
+$('demo').onclick = () => check(SAMPLE);
+$('save').onclick = () => {
+  const csv = Papa.unparse({ fields: ['row','id','issue'], data: report }, { escapeFormulae: true });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = 'feed-errors.csv';
+  a.click();
+};
+</script>
+</body>
+</html>
